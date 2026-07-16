@@ -55,8 +55,9 @@ resource "local_sensitive_file" "jfrog_base_values" {
     gcs_bucket_name = google_storage_bucket.jfrog_filestore.name
     gcp_sa_email    = google_service_account.jfrog_gcs_sa.email
     replica_count   = var.replica_count
-    apptrust_enable = var.apptrust_enable
+    apptrust_enable      = var.apptrust_enable
     unifiedpolicy_enable = var.unifiedpolicy_enable
+    aiml_enable          = var.aiml_enable
   })
 }
 
@@ -81,12 +82,12 @@ resource "local_file" "jfrog_xtra_values" {
   content = templatefile("${path.module}/templates/xtra-values.yaml.tftpl", {
     # Note: GCP DNS records often return with a trailing dot (e.g., "joe.rod.org.")
     # trimsuffix ensures Kubernetes doesn't throw a validation error on the Ingress host.
-    catalog_enabled       = var.catalog_enable
-    catalog_db_url      = local.catalog_db_url
-    catalog_db_user     = local.catalog_db_user
-    catalog_db_password = local.catalog_db_password
-    worker_enabled        = var.worker_enable 
-    distribution_enabled  = var.distribution_enable
+    catalog_enabled          = var.catalog_enable
+    catalog_db_url           = local.catalog_db_url
+    catalog_db_user          = local.catalog_db_user
+    catalog_db_password      = local.catalog_db_password
+    worker_enabled           = var.worker_enable
+    distribution_enabled     = var.distribution_enable
     distribution_db_url      = local.distribution_db_url
     distribution_db_user     = local.distribution_db_user
     distribution_db_password = local.distribution_db_password

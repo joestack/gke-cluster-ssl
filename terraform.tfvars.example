@@ -3,4 +3,14 @@ gcp_dns_zone = "<the-NAME-of-your-DNS-Zone>"
 dns_hostname = "<hostname-of-your-platform>"
 jfrog_admin_password = "<your-secure-password>"
 cluster_name = "<my-gke-12345>" #can't be used more than once due to GCP bug, a 2nd deployment might face a zomie resource
- 
+
+# owner   = "joerns@jfrog.com"
+# purpose = "demo"
+# team    = "solengeu"
+
+# catalog_enable      = false
+# distribution_enable = false
+# worker_enable       = false
+# apptrust_enable     = false
+# unifiedpolicy_enable = false
+# aiml_enable         = false

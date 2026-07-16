@@ -91,3 +91,35 @@ variable "unifiedpolicy_enable" {
   type        = bool
   default     = false  
 }
+
+variable "aiml_enable" {
+  description = "Enable JFrog AI/ML UI (AI Catalog) in Artifactory. Bridge is installed manually after the platform is up (requires pairing token from Platform → AI/ML)."
+  type        = bool
+  default     = false
+}
+
+variable "owner" {
+  description = "Resource owner (applied as GCP label; @ and . are sanitized for label compliance)"
+  type        = string
+  default     = "joerns@jfrog.com"
+}
+
+variable "purpose" {
+  description = "Purpose of this deployment"
+  type        = string
+  default     = "demo"
+}
+
+variable "team" {
+  description = "Owning team"
+  type        = string
+  default     = "solengeu"
+}
+
+locals {
+  resource_labels = {
+    owner   = replace(replace(var.owner, "@", "-"), ".", "-")
+    purpose = var.purpose
+    team    = var.team
+  }
+}

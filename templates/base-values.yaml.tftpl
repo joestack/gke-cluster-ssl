@@ -6,6 +6,10 @@ global:
   # ADD THIS: Force Xray to use internal GKE networking to join the cluster.
   # Format: http://<release-name>-artifactory:8082
   joinUrl: "http://jfrog-platform-artifactory:8082"
+  # Required by the Bridge subchart (and others) — nil digests breaks helm template
+  # evaluation of global.digests.router / .bridge / etc.
+  digests: {}
+  versions: {}
 
   jfconnect:
     enabled: true
@@ -71,6 +75,15 @@ artifactory:
               <useInstanceCredentials>true</useInstanceCredentials>
           </provider>
       </config>
+%{ if aiml_enable }
+    # Makes Platform → AI/ML (AI Catalog) visible in the UI.
+    # Bridge is installed manually after the platform is up (pairing token from the AI/ML wizard).
+    # Requires Enterprise+ with AI Catalog entitlement + outbound access to grpc.qwak.ai.
+    extraSystemYaml:
+      frontend:
+        ml:
+          jfrogMlAppState: VISIBLE
+%{ endif }
 
   apptrust:
     enabled: ${apptrust_enable}

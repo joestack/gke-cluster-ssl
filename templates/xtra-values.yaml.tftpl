@@ -5,20 +5,23 @@
 # 1. JFrog Catalog
 # The central intelligence database of global packages and CVEs.
 # (Required for Curation to function).
+# Valkey is a dependency of the Xray chart — enable it via xray.valkey,
+# not catalog.valkey (see jfrog-platform example: xray-with-catalog-valkey-cache).
 catalog:
   enabled: ${catalog_enabled}
   cache:
-    enabled: true
+    enabled: ${catalog_enabled}
   database:
     url: ${catalog_db_url}
     user: ${catalog_db_user}
     password: ${catalog_db_password}
+
+xray:
   valkey:
-    enabled: true
+    enabled: ${catalog_enabled}
 
 # 2. JFrog Curation
-# The "Firewall" that actively blocks malicious or highly vulnerable 
-# open-source packages from ever entering your Artifactory proxy caches.
+# License-gated Xray feature (not a separate pod). Requires Catalog + JFConnect.
 curation:
   enabled: ${catalog_enabled}
 
@@ -36,3 +39,10 @@ distribution:
     url: ${distribution_db_url}
     user: ${distribution_db_user}
     password: ${distribution_db_password}
+
+# Bridge is NOT installed here. AI/ML Bridge needs a pairing token from
+# Platform → AI/ML after the JPD is up (chicken-and-egg). Install it manually
+# in namespace jfrog-platform using the UI-generated Helm snippet.
+# See README "aiml_enable" for the day-2 steps.
+bridge:
+  enabled: false

@@ -53,6 +53,8 @@ resource "google_container_cluster" "primary" {
   location = var.zone
   project  = var.project_id
 
+  resource_labels = local.resource_labels
+
   remove_default_node_pool = true
   initial_node_count       = 1
   network                  = google_compute_network.vpc.name
@@ -86,10 +88,20 @@ resource "google_container_node_pool" "primary_nodes" {
   project    = var.project_id
 
   node_config {
-    machine_type    = var.cluster_instance
-    service_account = google_service_account.gke_nodes.email
-    oauth_scopes    = ["https://www.googleapis.com/auth/cloud-platform"]
+    machine_type      = var.cluster_instance
+    service_account   = google_service_account.gke_nodes.email
+    oauth_scopes      = ["https://www.googleapis.com/auth/cloud-platform"]
+    resource_labels   = local.resource_labels
     workload_metadata_config { mode = "GKE_METADATA" }
+  }
+
+  upgrade_settings {
+    max_surge       = 1
+    max_unavailable = 0
+  }
+
+  timeouts {
+    update = "90m"
   }
 }
 
@@ -173,6 +185,7 @@ resource "google_sql_database_instance" "artifactory_db" {
   settings {
     tier              = var.db_tier
     availability_type = var.db_availability_type
+    user_labels       = local.resource_labels
     ip_configuration {
       ipv4_enabled    = false       # Disable Public IP for security
       private_network = google_compute_network.vpc.id 

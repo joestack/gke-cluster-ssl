@@ -34,6 +34,7 @@ Before applying the Terraform code, you need to define the required variables. T
 | `worker_enable` | Enable JFrog Execution Worker (for Contextual Analysis) | No | `false` |
 | `apptrust_enable` | Enable JFrog AppTrust (software supply-chain integrity verification) | No | `false` |
 | `unifiedpolicy_enable` | Enable JFrog Unified Policy engine | No | `false` |
+| `aiml_enable` | Enable JFrog AI/ML UI (AI Catalog); Bridge is a manual day-2 step | No | `false` |
 ---
 
 ### 🛑 A Friendly Disclaimer: Walk Before You Run
@@ -61,8 +62,26 @@ You can enable them in your `terraform.tfvars` file.
 * **`runtime_enable` (JFrog Runtime Security):** Generates a dedicated `runtime-values.yaml` file and provides the exact Helm command needed to deploy Runtime K8s sensors. These lightweight DaemonSets monitor live cluster traffic and match running workloads against your Xray vulnerability database.
 * **`apptrust_enable` (JFrog AppTrust):** Enables the AppTrust microservice, which provides software supply-chain integrity verification by signing and verifying artifacts throughout their lifecycle. When enabled, Terraform injects the `apptrust` block into `base-values.yaml`, pointing it at your external JFrog URL so it can verify artifact provenance end-to-end.
 * **`unifiedpolicy_enable` (JFrog Unified Policy):** Activates the Unified Policy engine, which allows you to define and enforce a single, consistent set of security and compliance policies across Artifactory, Xray, Curation, and Distribution from one place.
+* **`aiml_enable` (JFrog AI/ML & AI Catalog):** Makes **Platform → AI/ML** visible in the UI (`frontend.ml.jfrogMlAppState: VISIBLE`). AI Catalog is hybrid: the UI runs on your JPD while the ML control plane is cloud-hosted. Your cluster needs **direct outbound access to `https://grpc.qwak.ai`** (proxies are not supported) and an **Enterprise+** license with AI Catalog entitlement.
 
-> **⚠️ Compute & License Warning:** > Enabling these features (especially Catalog and Worker) requires significant CPU and memory. If you set these to `true`, ensure your `cluster_instance` variable is set to a robust machine type (e.g., `e2-standard-8`) and your cluster can autoscale. These features also require an active **Enterprise X** or **Enterprise+** license.
+  **Bridge is not installed by Terraform.** The `jfrogml` tunnel needs a pairing token issued only after the platform is registered via the AI/ML wizard (chicken-and-egg). After the platform is healthy:
+
+  1. Open **Platform → AI/ML** and complete the in-UI setup.
+  2. Download the generated `values.yaml` / Helm snippet (includes remote URL + tunnel token).
+  3. Install Bridge in the **same namespace** as the platform, e.g.:
+
+  ```bash
+  helm upgrade --install jfrog-bridge jfrog/bridge \
+    --namespace jfrog-platform \
+    --set jfrogUrl="https://<your-hostname>" \
+    --set tunnel.client.bridges.jfrogml.local.url="http://jfrog-platform-artifactory:8082" \
+    --set joinKey="<JOIN_KEY>" \
+    -f values.yaml   # from the AI/ML wizard
+  ```
+
+  Internal Artifactory URL for same-namespace installs: `http://jfrog-platform-artifactory:8082`.
+
+> **⚠️ Compute & License Warning:** Enabling these features (especially Catalog, Worker, and AI/ML) requires significant CPU and memory. If you set these to `true`, ensure your `cluster_instance` variable is set to a robust machine type (e.g., `e2-standard-8`) and your cluster can autoscale. These features also require an active **Enterprise X** or **Enterprise+** license.
 
 
 ## 🛠️ Prerequisites

@@ -35,6 +35,13 @@ helm upgrade --install jfrog-platform jfrog/jfrog-platform \
   -f generated/db-values.yaml \
   -f generated/xtra-values.yaml
 
+# 6. (Optional) If aiml_enable=true:
+#    After the platform is healthy, open Platform → AI/ML, download the
+#    wizard values.yaml (remote URL + tunnel token), then install Bridge
+#    manually in namespace jfrog-platform — see README aiml_enable section.
+#    Internal URL: http://jfrog-platform-artifactory:8082
+#    Requires outbound access to https://grpc.qwak.ai and AI Catalog entitlement.
+
 # n. Delete the helm chart
 helm uninstall jfrog-platform -n jfrog-platform
 
