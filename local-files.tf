@@ -19,7 +19,7 @@ resource "random_id" "join_key" {
 
 resource "local_file" "jfrog_ingress_values" {
   filename = "${path.module}/generated/ingress-values.yaml"
-  
+
   content = templatefile("${path.module}/templates/ingress-values.yaml.tftpl", {
     # Note: GCP DNS records often return with a trailing dot (e.g., "joe.rod.org.")
     # trimsuffix ensures Kubernetes doesn't throw a validation error on the Ingress host.
@@ -32,7 +32,7 @@ resource "local_file" "jfrog_ingress_values" {
 # Generate the DB values file
 resource "local_sensitive_file" "jfrog_db_values" {
   filename = "${path.module}/generated/db-values.yaml"
-  
+
   content = templatefile("${path.module}/templates/db-values.yaml.tftpl", {
     db_ip            = google_sql_database_instance.artifactory_db.private_ip_address
     db_password      = random_password.db_password.result
@@ -46,15 +46,15 @@ resource "local_sensitive_file" "jfrog_db_values" {
 # Generate the base values file
 resource "local_sensitive_file" "jfrog_base_values" {
   filename = "${path.module}/generated/base-values.yaml"
-  
+
   content = templatefile("${path.module}/templates/base-values.yaml.tftpl", {
-    admin_password = var.jfrog_admin_password
-    master_key     = random_id.master_key.hex
-    join_key       = random_id.join_key.hex
-    hostname       = "https://${trimsuffix(google_dns_record_set.artifactory.name, ".")}"
-    gcs_bucket_name = google_storage_bucket.jfrog_filestore.name
-    gcp_sa_email    = google_service_account.jfrog_gcs_sa.email
-    replica_count   = var.replica_count
+    admin_password       = var.jfrog_admin_password
+    master_key           = random_id.master_key.hex
+    join_key             = random_id.join_key.hex
+    hostname             = "https://${trimsuffix(google_dns_record_set.artifactory.name, ".")}"
+    gcs_bucket_name      = google_storage_bucket.jfrog_filestore.name
+    gcp_sa_email         = google_service_account.jfrog_gcs_sa.email
+    replica_count        = var.replica_count
     apptrust_enable      = var.apptrust_enable
     unifiedpolicy_enable = var.unifiedpolicy_enable
     aiml_enable          = var.aiml_enable
@@ -64,9 +64,9 @@ resource "local_sensitive_file" "jfrog_base_values" {
 
 locals {
   # If enabled, build the quoted string. If false, output the unquoted word "null".
-  catalog_db_url           = var.catalog_enable ? "\"postgres://${google_sql_user.catalog_user[0].name}:${random_password.catalog_db_password[0].result}@${google_sql_database_instance.artifactory_db.private_ip_address}:5432/${google_sql_database.catalog_db[0].name}?sslmode=disable\"" : "null" 
-  catalog_db_user          = var.catalog_enable ? "\"${google_sql_user.catalog_user[0].name}\"" : "null" 
-  catalog_db_password      = var.catalog_enable ? "\"${random_password.catalog_db_password[0].result}\"" : "null"
+  catalog_db_url      = var.catalog_enable ? "\"postgres://${google_sql_user.catalog_user[0].name}:${random_password.catalog_db_password[0].result}@${google_sql_database_instance.artifactory_db.private_ip_address}:5432/${google_sql_database.catalog_db[0].name}?sslmode=disable\"" : "null"
+  catalog_db_user     = var.catalog_enable ? "\"${google_sql_user.catalog_user[0].name}\"" : "null"
+  catalog_db_password = var.catalog_enable ? "\"${random_password.catalog_db_password[0].result}\"" : "null"
   # Distribution uses Java/JDBC, so it needs a 'jdbc:postgresql://' format WITHOUT inline credentials
   distribution_db_url      = var.distribution_enable ? "\"jdbc:postgresql://${google_sql_database_instance.artifactory_db.private_ip_address}:5432/${google_sql_database.distribution_db[0].name}?sslmode=disable\"" : "null"
   distribution_db_user     = var.distribution_enable ? "\"${google_sql_user.distribution_user[0].name}\"" : "null"
@@ -78,7 +78,7 @@ locals {
 
 resource "local_file" "jfrog_xtra_values" {
   filename = "${path.module}/generated/xtra-values.yaml"
-  
+
   content = templatefile("${path.module}/templates/xtra-values.yaml.tftpl", {
     # Note: GCP DNS records often return with a trailing dot (e.g., "joe.rod.org.")
     # trimsuffix ensures Kubernetes doesn't throw a validation error on the Ingress host.
@@ -97,16 +97,29 @@ resource "local_file" "jfrog_xtra_values" {
 # Generate runtime values 
 resource "local_sensitive_file" "jfrog_runtime_values" {
   # If true, create 1 file. If false, create 0 files.
-  count    = var.runtime_enable ? 1 : 0
+  count = var.runtime_enable ? 1 : 0
 
   filename = "${path.module}/generated/runtime-values.yaml"
-  
+
   content = templatefile("${path.module}/templates/runtime-values.yaml.tftpl", {
     # Ensure these variable names match what you use in your other templates!
     dns_hostname = var.dns_hostname
     gcp_dns_zone = var.gcp_dns_zone
     join_key     = random_id.join_key.hex
     cluster_name = var.cluster_name
+  })
+}
+
+# Generate Wingman (JFrog MCP Server) values — separate Helm chart from jfrog-platform
+resource "local_sensitive_file" "jfrog_wingman_values" {
+  count = var.mcp_enable ? 1 : 0
+
+  filename = "${path.module}/generated/wingman-values.yaml"
+
+  content = templatefile("${path.module}/templates/wingman-values.yaml.tftpl", {
+    hostname   = "https://${trimsuffix(google_dns_record_set.artifactory.name, ".")}"
+    join_key   = random_id.join_key.hex
+    master_key = random_id.master_key.hex
   })
 }
 

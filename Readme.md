@@ -35,6 +35,7 @@ Before applying the Terraform code, you need to define the required variables. T
 | `apptrust_enable` | Enable JFrog AppTrust (software supply-chain integrity verification) | No | `false` |
 | `unifiedpolicy_enable` | Enable JFrog Unified Policy engine | No | `false` |
 | `aiml_enable` | Enable JFrog AI/ML UI (AI Catalog); Bridge is a manual day-2 step | No | `false` |
+| `mcp_enable` | Generate Wingman (JFrog MCP Server) values; install as a separate Helm chart after the platform is up | No | `false` |
 ---
 
 ### 🛑 A Friendly Disclaimer: Walk Before You Run
@@ -80,6 +81,27 @@ You can enable them in your `terraform.tfvars` file.
   ```
 
   Internal Artifactory URL for same-namespace installs: `http://jfrog-platform-artifactory:8082`.
+
+* **`mcp_enable` (JFrog MCP Server / Wingman):** MCP is **not** a subchart of `jfrog-platform`. When enabled, Terraform generates `generated/wingman-values.yaml` with your public `jfrogUrl`, `joinKey`, and `masterKey` (plus the required beta consent flag). After the platform is healthy:
+
+  1. Install the Wingman chart (bundled PostgreSQL 17 by default — fine for evaluation):
+
+  ```bash
+  helm upgrade --install wingman jfrog/wingman \
+    --namespace wingman --create-namespace \
+    -f generated/wingman-values.yaml
+  ```
+
+  2. Generate a Platform Admin access token (**Administration → User Management → Access Tokens**), then provision the integration using your **public** JPD URL (not an internal service URL):
+
+  ```bash
+  curl -i -X POST "https://<your-hostname>/mcp/admin/platform-integrations/provision" \
+    -H "Authorization: Bearer <ADMIN_TOKEN>" \
+    -H "Content-Type: application/json" \
+    -d '{"platform_url": "https://<your-hostname>"}'
+  ```
+
+  Success returns `"status": "ACTIVATED"` and a `remote_mcp_url` (typically `https://<your-hostname>/mcp`) for MCP clients. See [MCP Helm](https://docs.jfrog.com/installation/docs/mcp-platform-helm) and [Enable integration](https://docs.jfrog.com/installation/docs/enable-mcp-integration).
 
 > **⚠️ Compute & License Warning:** Enabling these features (especially Catalog, Worker, and AI/ML) requires significant CPU and memory. If you set these to `true`, ensure your `cluster_instance` variable is set to a robust machine type (e.g., `e2-standard-8`) and your cluster can autoscale. These features also require an active **Enterprise X** or **Enterprise+** license.
 

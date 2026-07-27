@@ -14,3 +14,4 @@ cluster_name = "<my-gke-12345>" #can't be used more than once due to GCP bug, a 
 # apptrust_enable     = false
 # unifiedpolicy_enable = false
 # aiml_enable         = false
+# mcp_enable          = false

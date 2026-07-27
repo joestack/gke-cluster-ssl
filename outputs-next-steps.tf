@@ -1,6 +1,6 @@
 output "next_steps" {
   description = "Instructions and prerequisites to run before deploying the JFrog Helm chart."
-  value = <<EOT
+  value       = <<EOT
 
 ====================================================================
 🚀 PREREQUISITES & NEXT STEPS FOR JFROG HELM DEPLOYMENT
@@ -41,7 +41,24 @@ helm upgrade --install jfrog-platform jfrog/jfrog-platform \
 #    manually in namespace jfrog-platform — see README aiml_enable section.
 #    Internal URL: http://jfrog-platform-artifactory:8082
 #    Requires outbound access to https://grpc.qwak.ai and AI Catalog entitlement.
+%{if var.mcp_enable}
+# 7. JFrog MCP Server (Wingman) — mcp_enable=true
+#    After the platform is healthy, install Wingman (separate chart), then
+#    provision the integration with a Platform Admin access token.
+helm upgrade --install wingman jfrog/wingman \
+  --namespace wingman --create-namespace \
+  -f generated/wingman-values.yaml
 
+#    Generate an admin access token in the UI
+#    (Administration → User Management → Access Tokens), then:
+curl -i -X POST "https://${trimsuffix(google_dns_record_set.artifactory.name, ".")}/mcp/admin/platform-integrations/provision" \
+  -H "Authorization: Bearer <ADMIN_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{"platform_url": "https://${trimsuffix(google_dns_record_set.artifactory.name, ".")}"}'
+
+#    Expect HTTP 200 with "status": "ACTIVATED" and remote_mcp_url .../mcp
+#    Docs: https://docs.jfrog.com/installation/docs/enable-mcp-integration
+%{endif}
 # n. Delete the helm chart
 helm uninstall jfrog-platform -n jfrog-platform
 

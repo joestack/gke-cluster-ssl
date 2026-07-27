@@ -53,47 +53,53 @@ variable "db_availability_type" {
 
 variable "replica_count" {
   description = "Amount of replicas for RabbitMQ and Xray (HA)"
-  default = "1"
+  default     = "1"
 }
 
 variable "catalog_enable" {
   description = "Enble JFrog Catalog/Curation feature"
-  type = bool
-  default = false
+  type        = bool
+  default     = false
 }
 
 variable "distribution_enable" {
   description = "Enble JFrog Distribution feature"
-  type = bool
-  default = false
+  type        = bool
+  default     = false
 }
 
 variable "runtime_enable" {
   description = "Enable generation of the JFrog Runtime Security values file"
   type        = bool
-  default     = false  # Defaults to false to save resources on standard deployments
+  default     = false # Defaults to false to save resources on standard deployments
 }
 
 variable "worker_enable" {
   description = "Enable JFrog Worker"
   type        = bool
-  default     = false  
+  default     = false
 }
 
 variable "apptrust_enable" {
   description = "Enable JFrog AppTrust"
   type        = bool
-  default     = false  
+  default     = false
 }
 
 variable "unifiedpolicy_enable" {
   description = "Enable JFrog Unified Policy"
   type        = bool
-  default     = false  
+  default     = false
 }
 
 variable "aiml_enable" {
   description = "Enable JFrog AI/ML UI (AI Catalog) in Artifactory. Bridge is installed manually after the platform is up (requires pairing token from Platform → AI/ML)."
+  type        = bool
+  default     = false
+}
+
+variable "mcp_enable" {
+  description = "Enable generation of Wingman (JFrog MCP Server) values. Install Wingman as a separate Helm chart after the platform is up, then provision the integration via API."
   type        = bool
   default     = false
 }
