@@ -33,6 +33,10 @@ xray:
     create: true
   serviceAccount:
     create: true
+  # Helm: deploy the xray-sbom container (separate from system.yaml flags below).
+  # https://docs.jfrog.com/security/docs/how-to-enable-and-monitor-sbom-migration-in-xray
+  sbom:
+    enabled: true
 # Add this new 'server' block to inject the environment variables
   server:
     extraEnvironmentVariables:
@@ -46,6 +50,12 @@ xray:
         dbSync:
           version3:
             enabled: true
+      # Required for Advanced Remediation (CVE/component upgrade suggestions).
+      # Also needs Catalog access — set catalog_enable=true.
+      # https://docs.jfrog.com/security/docs/advanced-remediation
+      sbom:
+        enabled: true
+        dependenciesEnabled: true
 
 # Artifactory Security & License Configuration
 artifactory:
