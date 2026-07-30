@@ -1,11 +1,15 @@
 global:
   masterKey: "${master_key}"
   joinKey: "${join_key}"
-  # For the umbrella chart, setting the external ingress URL is a good practice
+  # Every satellite service (xray, frontend, apptrust, jfmelt, unifiedpolicy)
+  # joins the cluster by calling Access at this URL, so pointing it at the public
+  # hostname routes service-to-service registration out through the GCE load
+  # balancer. That works, but it means the load balancer must be healthy before
+  # any satellite can start — keep the generated/backend-config.yaml health
+  # checks in place so LB health never depends on a service that is still starting.
+  # The chart default is the in-cluster http://<release>-artifactory:8082.
+  # There is no `global.joinUrl` key in these charts; setting it does nothing.
   jfrogUrl: "${hostname}"
-  # ADD THIS: Force Xray to use internal GKE networking to join the cluster.
-  # Format: http://<release-name>-artifactory:8082
-  joinUrl: "http://jfrog-platform-artifactory:8082"
   # Required by the Bridge subchart (and others) — nil digests breaks helm template
   # evaluation of global.digests.router / .bridge / etc.
   digests: {}
@@ -37,6 +41,12 @@ xray:
   # https://docs.jfrog.com/security/docs/how-to-enable-and-monitor-sbom-migration-in-xray
   sbom:
     enabled: true
+    dependenciesEnabled: true
+    name: xray-sbom
+    enricherEnabled: true
+    remediationEnabled: true
+    transitiveContextualAnalysis: true
+    
 # Add this new 'server' block to inject the environment variables
   server:
     extraEnvironmentVariables:
@@ -50,12 +60,6 @@ xray:
         dbSync:
           version3:
             enabled: true
-      # system.yaml flags for Advanced Remediation / transitive SBOM.
-      # Also needs Catalog access — set catalog_enable=true.
-      # https://docs.jfrog.com/security/docs/advanced-remediation
-      sbom:
-        enabled: true
-        dependenciesEnabled: true
 
 # Artifactory Security & License Configuration
 artifactory:

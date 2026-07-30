@@ -29,6 +29,24 @@ resource "local_file" "jfrog_ingress_values" {
   })
 }
 
+# GKE FrontendConfig — HTTPS redirect for the GCE Ingress
+resource "local_file" "jfrog_frontend_config" {
+  filename = "${path.module}/generated/frontend-config.yaml"
+
+  content = templatefile("${path.module}/templates/frontend-config.yaml.tftpl", {
+    namespace = "jfrog-platform"
+  })
+}
+
+# GKE BackendConfigs — custom health checks for the GCE Ingress backends
+resource "local_file" "jfrog_backend_config" {
+  filename = "${path.module}/generated/backend-config.yaml"
+
+  content = templatefile("${path.module}/templates/backend-config.yaml.tftpl", {
+    namespace = "jfrog-platform"
+  })
+}
+
 # Generate the DB values file
 resource "local_sensitive_file" "jfrog_db_values" {
   filename = "${path.module}/generated/db-values.yaml"

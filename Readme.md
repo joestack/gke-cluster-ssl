@@ -8,6 +8,7 @@ Instead of dealing with manual secret generation or copy-pasting IP addresses, t
 * **Google Kubernetes Engine (GKE):** Provisions the core cluster and networking.
 * **External PostgreSQL (Cloud SQL):** Provisions a private Cloud SQL instance, creating dedicated databases and users for both Artifactory and Xray.
 * **Dynamic Helm Values:** Automatically generates `base-values.yaml`, `db-values.yaml`, and `ingress-values.yaml` with injected database IPs, generated passwords, and Master/Join keys.
+* **GCE Ingress manifests:** Generates `frontend-config.yaml` (HTTPS redirect) and `backend-config.yaml` (custom health checks) under `generated/`, so no static Kubernetes YAML lives beside the Terraform templates.
 
 ---
 
@@ -123,7 +124,7 @@ Before you begin, ensure you have the following installed and configured:
 ## 🚀 Deployment Guide
 
 ### 1. Provision the Infrastructure
-Initialize and apply the Terraform configuration. This will spin up the GKE cluster, Cloud SQL database, network peering, and generate the Helm values files in the `generated/` directory.
+Initialize and apply the Terraform configuration. This will spin up the GKE cluster, Cloud SQL database, network peering, and generate the Helm values plus GCE Ingress manifests in the `generated/` directory.
 
 ```bash
 terraform init
@@ -140,8 +141,10 @@ gcloud container clusters get-credentials <your-cluster-name> --zone <your-zone>
 # Create the namespace
 kubectl create namespace jfrog-platform
 
-# Apply the GKE FrontendConfig (required for GCP Ingress SSL/Routing)
-kubectl apply -f frontend-config.yaml
+# Apply the GKE FrontendConfig + BackendConfigs (required for GCP Ingress)
+# Terraform writes these into generated/ alongside the Helm values files.
+kubectl apply -f generated/frontend-config.yaml
+kubectl apply -f generated/backend-config.yaml
 ```
 
 ### 3. Apply the JFrog License

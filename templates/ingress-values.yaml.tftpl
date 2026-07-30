@@ -10,6 +10,34 @@ artifactory:
       networking.gke.io/v1beta1.FrontendConfig: "artifactory-frontend-config"
     tls: []
 
+  # Bind the GCE Ingress backends to the health checks in
+  # generated/backend-config.yaml (apply that manifest before the first helm
+  # install). Without it GKE probes "/" on each serving port, which the router
+  # only answers 200 on while the frontend is registered — see the comments in
+  # templates/backend-config.yaml.tftpl for the deadlock this caused.
+  artifactory:
+    service:
+      annotations:
+        cloud.google.com/backend-config: '{"ports":{"8082":"artifactory-router-backend-config","8081":"artifactory-app-backend-config"}}'
+
   nginx:
     service:
       type: NodePort
+
+    # The chart's default liveness probe is `curl --fail http://localhost:8080/`,
+    # which nginx proxies to the router. The router answers "/" from the frontend,
+    # so this probe kills nginx whenever the frontend is down instead of when
+    # nginx itself is unhealthy. Probe the router's liveness endpoint instead.
+    livenessProbe:
+      enabled: true
+      config: |
+        exec:
+          command:
+            - sh
+            - -c
+            - curl -s -k --fail --max-time {{ .Values.probes.timeoutSeconds }} {{ include "nginx.scheme" . }}://localhost:{{ include "nginx.port" . }}/router/api/v1/system/liveness
+        initialDelaySeconds: 0
+        periodSeconds: 10
+        timeoutSeconds: {{ .Values.probes.timeoutSeconds }}
+        failureThreshold: 5
+        successThreshold: 1
