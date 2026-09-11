@@ -56,6 +56,9 @@ xray:
         value: "/opt/jfrog/xray/var/tmp/gomodcache"
   xray:
     extraSystemYaml:
+      sbom:
+        enabled: true
+        dependenciesEnabled: true
       server:
         dbSync:
           version3:

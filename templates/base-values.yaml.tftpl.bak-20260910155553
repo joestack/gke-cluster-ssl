@@ -1,0 +1,111 @@
+global:
+  masterKey: "${master_key}"
+  joinKey: "${join_key}"
+  # Every satellite service (xray, frontend, apptrust, jfmelt, unifiedpolicy)
+  # joins the cluster by calling Access at this URL, so pointing it at the public
+  # hostname routes service-to-service registration out through the GCE load
+  # balancer. That works, but it means the load balancer must be healthy before
+  # any satellite can start — keep the generated/backend-config.yaml health
+  # checks in place so LB health never depends on a service that is still starting.
+  # The chart default is the in-cluster http://<release>-artifactory:8082.
+  # There is no `global.joinUrl` key in these charts; setting it does nothing.
+  jfrogUrl: "${hostname}"
+  # Required by the Bridge subchart (and others) — nil digests breaks helm template
+  # evaluation of global.digests.router / .bridge / etc.
+  digests: {}
+  versions: {}
+
+  jfconnect:
+    enabled: true
+    usage:
+        enabled: true
+
+
+# Application-Specific Toggles
+rabbitmq:
+  enabled: true
+  replicaCount: ${replica_count}
+
+# Enables the advanced scanning features in the Xray UI.
+jas:
+  enabled: true
+
+# Xray Specific Configuration
+xray:
+  replicaCount: ${replica_count}
+  rbac:
+    create: true
+  serviceAccount:
+    create: true
+  # Helm: deploy the xray-sbom container (chart-level toggle only).
+  # https://docs.jfrog.com/security/docs/how-to-enable-and-monitor-sbom-migration-in-xray
+  sbom:
+    enabled: true
+    dependenciesEnabled: true
+    name: xray-sbom
+    enricherEnabled: true
+    remediationEnabled: true
+    transitiveContextualAnalysis: true
+    
+# Add this new 'server' block to inject the environment variables
+  server:
+    extraEnvironmentVariables:
+      - name: GOCACHE
+        value: "/opt/jfrog/xray/var/tmp/gocache"
+      - name: GOMODCACHE
+        value: "/opt/jfrog/xray/var/tmp/gomodcache"
+  xray:
+    extraSystemYaml:
+      server:
+        dbSync:
+          version3:
+            enabled: true
+
+# Artifactory Security & License Configuration
+artifactory:
+# 1. Configure K8s-level settings for the sub-chart
+  serviceAccount:
+    create: true
+    annotations:
+      iam.gke.io/gcp-service-account: "${gcp_sa_email}"
+# 2. 
+  artifactory:
+    admin:
+      password: "${admin_password}"
+    license:
+      secret: artifactory-cluster-license
+      dataKey: art.lic
+#    persistence:
+#      type: "google-storage-v2"
+#      googleStorage:
+#        bucketName: "${gcs_bucket_name}"
+#        identityOnly: true
+# 3. The Bulletproof Bypass (Replaces the persistence block)
+    customBinarystoreXml: |
+      <config version="2">
+          <chain template="google-storage-v2"/>
+          <provider id="google-storage-v2" type="google-storage-v2">
+              <bucketName>${gcs_bucket_name}</bucketName>
+              <useInstanceCredentials>true</useInstanceCredentials>
+          </provider>
+      </config>
+%{ if aiml_enable }
+    # Makes Platform → AI/ML (AI Catalog) visible in the UI.
+    # Bridge is installed manually after the platform is up (pairing token from the AI/ML wizard).
+    # Requires Enterprise+ with AI Catalog entitlement + outbound access to grpc.qwak.ai.
+    extraSystemYaml:
+      frontend:
+        ml:
+          jfrogMlAppState: VISIBLE
+%{ endif }
+
+  apptrust:
+    enabled: ${apptrust_enable}
+    jfrogUrl: "${hostname}"   # your external base URL
+    replicaCount: 1
+    image:
+      registry: releases-docker.jfrog.io
+      repository: jfrog/apptrust
+      #tag: 7.133.17    # match your Artifactory version
+  unifiedpolicy:
+    enabled: ${unifiedpolicy_enable}
