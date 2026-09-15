@@ -33,6 +33,11 @@ jas:
 # Xray Specific Configuration
 xray:
   replicaCount: ${replica_count}
+  # Acknowledges the Valkey PVC default size change (1Gi -> 200Gi) introduced in
+  # chart 11.6.x. The guard template lives in charts/xray/templates/keys-warnings.yaml,
+  # so this must be scoped under xray: (not top-level) to actually be read. Keep it
+  # in place for all future upgrades — removing it re-blocks helm upgrade.
+  valkeyPvcResizeAcknowledged: true
   rbac:
     create: true
   serviceAccount:

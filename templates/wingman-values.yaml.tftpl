@@ -13,3 +13,11 @@ consentToJfrogOnlineBetaAgreement: true
 # Bundled PostgreSQL 17.x is fine for evaluation.
 # For production, set postgresql.enabled: false and configure an external DB:
 # https://docs.jfrog.com/installation/docs/postgresql-for-mcp-server
+
+# Pin to the currently-running Postgres image so unrelated value changes
+# (e.g. join/master key rotation) never trigger an unintended DB image upgrade.
+postgresql:
+  image:
+    tag: "17.10-helm-20260621"
+
+databaseUpgradeReady: true
