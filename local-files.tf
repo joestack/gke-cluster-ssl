@@ -174,5 +174,6 @@ resource "local_file" "jfrog_upgrade_env" {
     IMAGE_PULL_SECRET="${var.image_pull_secret}"
     CHART_VERSION="${var.jfrog_chart_version}"
     AIML_ENABLE="${var.aiml_enable}"
+    MCP_ENABLE="${var.mcp_enable}"
   EOT
 }

@@ -41,7 +41,7 @@ The generated values are identical to before this branch.
 
 ## Not covered
 
-- The Bridge is only covered when `aiml_enable = true`: `chart`/`images`/`mirror` then include the Bridge chart and its images (bridge, router, observability, echo-mini), and the separate `scripts/jfrog-upgrade.sh bridge` step upgrades the existing `jfrog-bridge` release from the mirror. `all` does not touch the Bridge. The first install (pairing token from the AI/ML wizard) stays manual. The upgrade drops an `image.tag` pin of the running release, so the chart's own tag is used.
+- Bridge (`aiml_enable = true`) and Wingman (`mcp_enable = true`) are covered as separate charts: `chart`/`images`/`mirror` include their charts and images (Bridge: bridge, router, observability, echo-mini; Wingman: wingman, router, observability, echo-mini, postgres). The steps `scripts/jfrog-upgrade.sh bridge` and `... wingman` upgrade the existing releases from the mirror; `all` does not touch them. Wingman gets a `pg_dump` of its bundled PostgreSQL (`generated/upgrade-work/wingman-backup.sql`) first and its own pull secret in the `wingman` namespace. Both steps drop an `image.tag` pin of the running release so the chart's own tag is used. First installs (Bridge pairing token, Wingman) stay manual.
 - Token renewal every 30 days is manual.
 - `rollback` restores pods only. The database stays migrated; keep the SQL backup until
   the new version is confirmed good.
