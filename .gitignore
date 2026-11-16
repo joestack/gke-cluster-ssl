@@ -48,3 +48,6 @@ generated/
 *.old
 dump.txt
 *.lic
+
+# Credentials for scripts/jfrog-upgrade.sh (template: scripts/credentials.env.example)
+scripts/credentials.env

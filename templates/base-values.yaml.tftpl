@@ -15,6 +15,14 @@ global:
   digests: {}
   versions: {}
 
+%{ if mirror_enable }
+  # Private mirror (post-open-ai): releases-docker.jfrog.io is no longer anonymous.
+  # The chart appends jfrog/, bitnami/ and echohq/ itself, so no repo suffix here.
+  imageRegistry: "${image_registry}"
+  imagePullSecrets:
+    - ${image_pull_secret}
+%{ endif }
+
   jfconnect:
     enabled: true
     usage:
@@ -112,8 +120,25 @@ artifactory:
     jfrogUrl: "${hostname}"   # your external base URL
     replicaCount: 1
     image:
-      registry: releases-docker.jfrog.io
+      registry: ${image_registry}
       repository: jfrog/apptrust
       #tag: 7.133.17    # match your Artifactory version
   unifiedpolicy:
     enabled: ${unifiedpolicy_enable}
+  # AppTrust's entry/exit gate policy evaluation persists each evaluation to this
+  # service. UnifiedPolicy assumes it's deployed unconditionally (no config flag
+  # ties the two together), so leaving it disabled while AppTrust is on makes every
+  # promotion fail with "Unexpected server error" (UnifiedPolicy gets a 404 trying
+  # to persist the evaluation). Gated on apptrust_enable since it's only needed
+  # for AppTrust's gates.
+  evaluation:
+    enabled: ${apptrust_enable}
+%{ if mirror_enable }
+
+# The chart's pre-upgrade hook uses bitnami/kubectl:1.31.2, which is no longer
+# published upstream. Use a kubectl image that is part of the mirror instead.
+preUpgradeHook:
+  image:
+    repository: ${hook_kubectl_repository}
+    tag: ${hook_kubectl_tag}
+%{ endif }

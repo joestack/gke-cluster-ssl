@@ -21,6 +21,10 @@ artifactory:
         cloud.google.com/backend-config: '{"ports":{"8082":"artifactory-router-backend-config","8081":"artifactory-app-backend-config"}}'
 
   nginx:
+%{ if nginx_tls_secret != "" }
+    # Chart >= 11.8 refuses to render nginx without an explicit TLS secret.
+    tlsSecretName: ${nginx_tls_secret}
+%{ endif }
     service:
       type: NodePort
 

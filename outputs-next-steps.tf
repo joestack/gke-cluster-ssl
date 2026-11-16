@@ -27,6 +27,15 @@ kubectl apply -f generated/backend-config.yaml
 # NOTE: Ensure your 'art.lic' file is located in your current working directory!
 kubectl create secret generic artifactory-cluster-license --from-file=./art.lic -n jfrog-platform
 
+%{if var.mirror_enable}
+# 5. Deploy the JFrog Platform via the mirror workflow (mirror_enable=true)
+#    JFrog releases are only available authenticated. The script pulls chart and
+#    images from the authenticated source, pushes the images to
+#    ${var.mirror_host}/${var.mirror_repo}, creates the pull secret and runs
+#    helm upgrade --install. See docs/post-open-ai.md.
+cp scripts/credentials.env.example scripts/credentials.env   # then fill it in
+scripts/jfrog-upgrade.sh all
+%{else}
 # 5. Deploy the JFrog Platform via Helm
 # This automatically applies your Terraform-generated configurations, 
 # including the Master/Join keys, Admin password, and Database settings!
@@ -36,6 +45,7 @@ helm upgrade --install jfrog-platform jfrog/jfrog-platform \
   -f generated/ingress-values.yaml \
   -f generated/db-values.yaml \
   -f generated/xtra-values.yaml
+%{endif}
 
 # 6. (Optional) If aiml_enable=true:
 #    After the platform is healthy, open Platform → AI/ML, download the
