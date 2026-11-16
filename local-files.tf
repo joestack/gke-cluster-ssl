@@ -173,5 +173,6 @@ resource "local_file" "jfrog_upgrade_env" {
     MIRROR_REPO="${var.mirror_repo}"
     IMAGE_PULL_SECRET="${var.image_pull_secret}"
     CHART_VERSION="${var.jfrog_chart_version}"
+    AIML_ENABLE="${var.aiml_enable}"
   EOT
 }

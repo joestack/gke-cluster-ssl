@@ -11,15 +11,19 @@
 # Usage:  scripts/jfrog-upgrade.sh <step>
 #   preflight  check tools, credentials, logins, cluster access
 #   chart      download the target chart from the authenticated chart repo
+#              (with aiml_enable=true also the Bridge chart)
 #   images     render the chart with generated values -> list of images
+#              (with aiml_enable=true including the Bridge images)
 #   mirror     pull/tag/push every image to the mirror (skips ones already there)
 #   secret     create or update the image pull secret in the cluster
 #   backup     create an on-demand Cloud SQL backup
 #   upgrade    server-side dry run, then helm upgrade with automatic rollback
+#   bridge     upgrade the Bridge release (aiml_enable=true) from the mirror
 #   verify     pods ready, helm status, platform health
 #   cleanup    delete the on-demand backup once the upgrade is confirmed good
 #   rollback   helm rollback to the previous revision (database is NOT rolled back)
 #   all        preflight, chart, images, mirror, secret, backup, upgrade, verify
+#              (the Bridge is NOT upgraded by 'all' - run the 'bridge' step on purpose)
 #
 # Env: ASSUME_YES=1 skips confirmations - DRY_RUN=1 prints instead of changing
 #      PLATFORM=linux/amd64 (GKE nodes; an Apple-silicon Mac is arm64)
@@ -56,6 +60,8 @@ load_env "$ROOT/generated/upgrade.env"
 SRC_HOST="${SRC_REGISTRY%%/*}"
 DEST="${MIRROR_HOST}/${MIRROR_REPO}"
 DRY_RUN="${DRY_RUN:-0}"
+BRIDGE_RELEASE="${BRIDGE_RELEASE:-jfrog-bridge}"
+BRIDGE_ENABLED=false; [ "${AIML_ENABLE:-false}" = true ] && BRIDGE_ENABLED=true
 
 run() { if [ "$DRY_RUN" = 1 ]; then echo "[dry-run] $*"; else "$@"; fi; }
 
@@ -123,6 +129,39 @@ step_chart() {
   echo "$v" > "$WORK/chart-version"
   local cur; cur="$(helm list -n "$NAMESPACE" -f "^${RELEASE}\$" -o json 2>/dev/null | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d[0]["chart"] if d else "none")' 2>/dev/null || echo unknown)"
   echo "deployed: $cur  ->  target: jfrog-platform-$v"
+  if [ "$BRIDGE_ENABLED" = true ]; then
+    local b="${BRIDGE_CHART_VERSION:-}" src=repo21
+    if ! helm search repo repo21/bridge -o json | grep -q '"name"'; then
+      warn "no bridge chart on $SRC_CHART_REPO - falling back to the public chart repo (charts.jfrog.io)"
+      helm repo add jfrog-public https://charts.jfrog.io --force-update >/dev/null
+      helm repo update jfrog-public >/dev/null
+      src=jfrog-public
+    fi
+    [ -n "$b" ] || b="$(helm search repo $src/bridge -o json | python3 -c 'import sys,json;print(json.load(sys.stdin)[0]["version"])')"
+    helm pull $src/bridge --version "$b" -d "$WORK" >/dev/null
+    echo "$b" > "$WORK/bridge-chart-version"
+    local bcur; bcur="$(helm list -n "$NAMESPACE" -f "^${BRIDGE_RELEASE}\$" -o json 2>/dev/null | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d[0]["chart"] if d else "none")' 2>/dev/null || echo unknown)"
+    echo "bridge deployed: $bcur  ->  target: bridge-$b  (from $src)"
+  fi
+}
+
+# Render the Bridge chart so that every image points at the mirror. The image pin of
+# the running release (image.tag) is dropped on purpose, the chart's own tag wins.
+# Output goes to stdout; the values file holds the join key and is removed again.
+bridge_render() {
+  [ -f "$WORK/bridge-chart-version" ] || die "no bridge chart yet - run the 'chart' step (aiml_enable=true)."
+  local chart="$WORK/bridge-$(cat "$WORK/bridge-chart-version").tgz" vf="$WORK/bridge-values.yaml" rc=0
+  ( umask 077; : > "$vf" )
+  if helm status "$BRIDGE_RELEASE" -n "$NAMESPACE" >/dev/null 2>&1; then
+    helm get values "$BRIDGE_RELEASE" -n "$NAMESPACE" -o yaml > "$vf"
+  else
+    warn "release $BRIDGE_RELEASE not installed - rendering with chart defaults (images only)"
+  fi
+  helm template "$BRIDGE_RELEASE" "$chart" -n "$NAMESPACE" -f "$vf" \
+    --set image.tag=null --set global.imageRegistry="$DEST" \
+    --set "global.imagePullSecrets[0]=$IMAGE_PULL_SECRET" 2> "$WORK/render.err" || rc=$?
+  rm -f "$vf"
+  [ "$rc" = 0 ] || { cat "$WORK/render.err" >&2; die "bridge chart does not render"; }
 }
 
 step_images() {
@@ -149,6 +188,18 @@ step_images() {
     esac
     echo "$path" >> "$WORK/images.txt"
   done < "$WORK/images.raw"
+  if [ "$BRIDGE_ENABLED" = true ]; then
+    bridge_render | grep -E '^[[:space:]]*(- )?image:' | sed 's/.*image:[[:space:]]*//;s/"//g;s/^[[:space:]]*//' | sort -u > "$WORK/bridge-images.raw"
+    local n0; n0="$(wc -l < "$WORK/images.txt" | tr -d ' ')"
+    while IFS= read -r img; do
+      case "$img" in
+        "$DEST"/*) echo "${img#"$DEST"/}" >> "$WORK/images.txt" ;;
+        *) warn "bridge image not covered by the mirror, skipped: $img" ;;
+      esac
+    done < "$WORK/bridge-images.raw"
+    rm -f "$WORK/bridge-images.raw"
+    echo "bridge: $(( $(sort -u "$WORK/images.txt" | wc -l) - n0 )) additional images"
+  fi
   sort -u -o "$WORK/images.txt" "$WORK/images.txt"
   echo "$(wc -l < "$WORK/images.txt" | tr -d ' ') images -> $WORK/images.txt"
 }
@@ -218,6 +269,27 @@ step_upgrade() {
   helm upgrade --install "$RELEASE" "$chart" -n "$NAMESPACE" "${vals[@]}" "$safety" --timeout 40m
 }
 
+step_bridge() {
+  log "bridge ($BRIDGE_RELEASE)"
+  need_mirror
+  [ "$BRIDGE_ENABLED" = true ] || die "aiml_enable is false - nothing to do."
+  helm status "$BRIDGE_RELEASE" -n "$NAMESPACE" >/dev/null 2>&1 \
+    || die "release $BRIDGE_RELEASE not installed. Install it once via the AI/ML wizard (README, aiml_enable), the script only upgrades it."
+  [ -f "$WORK/bridge-chart-version" ] || die "no bridge chart yet - run the 'chart' step."
+  local chart="$WORK/bridge-$(cat "$WORK/bridge-chart-version").tgz" vf="$WORK/bridge-values.yaml"
+  local safety="--atomic"
+  helm upgrade --help 2>/dev/null | grep -q -- '--rollback-on-failure' && safety="--rollback-on-failure"
+  ( umask 077; : > "$vf" ); helm get values "$BRIDGE_RELEASE" -n "$NAMESPACE" -o yaml > "$vf"
+  local args=(-f "$vf" --set image.tag=null --set global.imageRegistry="$DEST" --set "global.imagePullSecrets[0]=$IMAGE_PULL_SECRET")
+  trap 'rm -f "$vf"' RETURN
+  echo "server-side dry run ..."
+  helm upgrade "$BRIDGE_RELEASE" "$chart" -n "$NAMESPACE" "${args[@]}" --dry-run=server >/dev/null
+  echo "dry run ok"
+  confirm "Upgrade $BRIDGE_RELEASE to $(basename "$chart" .tgz)?" || die "aborted"
+  if [ "$DRY_RUN" = 1 ]; then echo "[dry-run] helm upgrade $BRIDGE_RELEASE ... $safety"; return; fi
+  helm upgrade "$BRIDGE_RELEASE" "$chart" -n "$NAMESPACE" "${args[@]}" "$safety" --timeout 10m
+}
+
 step_verify() {
   log "verify"
   helm history "$RELEASE" -n "$NAMESPACE" --max 2 | cut -c1-140
@@ -225,7 +297,7 @@ step_verify() {
   if [ -n "$bad" ]; then printf 'pods not ready:\n%s\n' "$bad"; else echo "all pods ready"; fi
   echo "ping:   $(curl -s -o /dev/null -w '%{http_code}' "$PLATFORM_URL/artifactory/api/system/ping")"
   echo "router: $(curl -s -o /dev/null -w '%{http_code}' "$PLATFORM_URL/router/api/v1/system/health")"
-  # images not coming from the mirror (separate charts like bridge are expected here)
+  # images not coming from the mirror (the Bridge shows up here until the 'bridge' step ran)
   kubectl get pods -n "$NAMESPACE" -o jsonpath='{range .items[*]}{.metadata.name}{" "}{range .spec.containers[*]}{.image}{" "}{end}{"\n"}{end}' \
     | grep -v "$MIRROR_HOST" | grep -E 'releases-docker\.jfrog\.io' | cut -c1-160 \
     | sed 's/^/not from mirror: /' || true
@@ -261,6 +333,7 @@ case "${1:-}" in
   secret)    step_secret ;;
   backup)    step_backup ;;
   upgrade)   step_upgrade ;;
+  bridge)    step_bridge ;;
   verify)    step_verify ;;
   cleanup)   step_cleanup ;;
   rollback)  step_rollback ;;

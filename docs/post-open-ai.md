@@ -41,7 +41,7 @@ The generated values are identical to before this branch.
 
 ## Not covered
 
-- The separate `jfrog-bridge` chart still pulls from `releases-docker.jfrog.io`.
+- The Bridge is only covered when `aiml_enable = true`: `chart`/`images`/`mirror` then include the Bridge chart and its images (bridge, router, observability, echo-mini), and the separate `scripts/jfrog-upgrade.sh bridge` step upgrades the existing `jfrog-bridge` release from the mirror. `all` does not touch the Bridge. The first install (pairing token from the AI/ML wizard) stays manual. The upgrade drops an `image.tag` pin of the running release, so the chart's own tag is used.
 - Token renewal every 30 days is manual.
 - `rollback` restores pods only. The database stays migrated; keep the SQL backup until
   the new version is confirmed good.
