@@ -157,7 +157,12 @@ sub_sets() {
         --set "router.image.registry=$DEST" --set "observability.image.registry=$DEST" \
         --set "postgresql.image.registry=$DEST" --set "initContainers.image.registry=$DEST" ;;
   esac
-  printf '%s\n' --set "global.imagePullSecrets[0]=$IMAGE_PULL_SECRET"
+  # The Wingman templates copy the list verbatim into the pod spec, so it needs the
+  # object form ({name: ...}); a plain string fails the real apply (not the dry run).
+  case "$1" in
+    wingman) printf '%s\n' --set "global.imagePullSecrets[0].name=$IMAGE_PULL_SECRET" ;;
+    *)       printf '%s\n' --set "global.imagePullSecrets[0]=$IMAGE_PULL_SECRET" ;;
+  esac
 }
 
 sub_chart() {
