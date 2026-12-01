@@ -51,3 +51,23 @@ dump.txt
 
 # Credentials for scripts/jfrog-upgrade.sh (template: scripts/credentials.env.example)
 scripts/credentials.env
+
+# Local tooling / scratch output
+.boost/
+ausgabe.txt
+
+# Editor/backup leftovers (existing tracked .bak file stays tracked)
+*.bak-*
+
+# Generic secret files
+*.env
+!*.env.example
+*.pem
+*.key
+*.swp
+*.swo
+
+# Unrelated Curation test evidence (not part of the installation)
+docker-curation-evidence/
+docker-curation-findings.md
+__pycache__/

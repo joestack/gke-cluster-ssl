@@ -83,6 +83,13 @@ You can enable them in your `terraform.tfvars` file.
 
   Internal Artifactory URL for same-namespace installs: `http://jfrog-platform-artifactory:8082`.
 
+  **Agent-plugin scanning (Xray `aiscanner`).** Plugins in an `agentplugins` repository are indexed by Xray and handed to the RabbitMQ queue `aiscanner`. With chart 11.8.x the consumer (`xray-aiscanner`) is only rendered as its own Deployment when `xray.splitXraytoSeparateDeployments.fullSplit` is `true`; otherwise the scan stays on `SCANNING` forever because nothing consumes the queue. `templates/base-values.yaml.tftpl` therefore sets `fullSplit: true` and `gradualUpgrade: true` (the old Xray StatefulSet keeps running next to the new Deployments; set `gradualUpgrade: false` in a later upgrade once everything is Ready). Consequences:
+
+  * Xray runs as separate Deployments (server, indexer, persist, analysis, policyenforcer, sbom, aiscanner) with more memory than the single pod.
+  * With `mirror_enable = true` the image `jfrog/xray-aiscanner:<xray version>` must be on the mirror; `scripts/jfrog-upgrade.sh images` and `mirror` pick it up from the rendered chart.
+  * The license needs the **AI Addendum**. Without it Xray reports the plugin as `NOT_SCANNED` / `AI Addendum is not approved on your platform`, even though the aiscanner is running. Check `GET https://<your-hostname>/ui/api/v1/jfconnect/entitlements` (browser session as admin); JFConnect refreshes entitlements about every 30 minutes.
+  * Verify: `POST /xray/api/v1/artifact/status` with `{"repo":"<repo>","path":"/<plugin>/<version>/<file>.zip"}` should leave `SCANNING`; the RabbitMQ queue `aiscanner` needs at least one consumer.
+
 * **`mcp_enable` (JFrog MCP Server / Wingman):** MCP is **not** a subchart of `jfrog-platform`. When enabled, Terraform generates `generated/wingman-values.yaml` with your public `jfrogUrl`, `joinKey`, and `masterKey` (plus the required beta consent flag). After the platform is healthy:
 
   1. Install the Wingman chart (bundled PostgreSQL 17 by default — fine for evaluation):

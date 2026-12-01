@@ -35,9 +35,26 @@ Every step also runs alone (`scripts/jfrog-upgrade.sh` without arguments lists t
 version by version if a big jump fails. `DRY_RUN=1` prints instead of changing.
 Images already on the mirror are skipped, so a re-run after a failure is cheap.
 
+## Agent-plugin scans (aiscanner)
+
+The base values set `xray.splitXraytoSeparateDeployments.fullSplit: true` and `gradualUpgrade: true`
+so that the `xray-aiscanner` Deployment exists (see the `aiml_enable` section of the README).
+The first upgrade with these values:
+
+- creates seven Xray Deployments next to the existing StatefulSet and points the `jfrog-platform-xray`
+  Service at `xray-server` only, so the Xray API can be unreachable for a few minutes;
+- needs `jfrog/xray-aiscanner:<xray version>` on the mirror: run `images` and `mirror` first;
+- rewrites `execution-service-aes-key` in `xray-unified-secret` (random on every render, only used by IPA);
+- needs more memory, because the new Deployments have no resource requests.
+
+Run `terraform apply` before the upgrade so `generated/base-values.yaml` has the new values.
+The upgrade does not make plugin scans succeed by itself: the license must contain the AI Addendum,
+otherwise the scan ends as `NOT_SCANNED`.
+
 ## Behaviour with `mirror_enable = false`
 
-The generated values are identical to before this branch.
+The generated values are identical to before this branch, except for the Xray split described
+above, which is independent of `mirror_enable`.
 
 ## Not covered
 

@@ -50,6 +50,16 @@ xray:
     create: true
   serviceAccount:
     create: true
+  # Agent-plugin scanning (AI Catalog): xray-analysis hands plugins to the RabbitMQ
+  # queue "aiscanner". Chart 11.8.x renders the consumer (xray-aiscanner) only as its own
+  # Deployment, i.e. with fullSplit. Without it plugin scans stay on SCANNING forever.
+  # gradualUpgrade keeps the old xray StatefulSet running next to the new Deployments
+  # during the switch. Set it to false in a later upgrade once everything is Ready.
+  splitXraytoSeparateDeployments:
+    fullSplit: true
+    gradualUpgrade: true
+  aiscanner:
+    enabled: true
   # Helm: deploy the xray-sbom container (chart-level toggle only).
   # https://docs.jfrog.com/security/docs/how-to-enable-and-monitor-sbom-migration-in-xray
   sbom:
